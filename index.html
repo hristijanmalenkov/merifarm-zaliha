@@ -137,7 +137,9 @@ textarea{width:100%;min-height:72px;resize:vertical}
 tr.rh td,.rh{background:rgba(124,58,237,.10)} tr.rh td:first-child{box-shadow:inset 4px 0 0 #7c3aed} .chip.rh{background:rgba(124,58,237,.15);color:#7c3aed}
 .rsh{color:var(--bad);font-weight:600;font-size:.9em}
 #login{max-width:380px;margin:60px auto;padding:0 16px}
-body.auth header,body.auth main{display:none}
+body.auth header,body.auth main,body.auth #gaps{display:none}
+#gaps{background:#fde8e8;border-bottom:2px solid #c0392b;color:#7a1c12;padding:8px 16px;font-size:14px}
+#gaps b{color:#c0392b}#gaps ul{margin:4px 0 0 18px;padding:0}#gaps .x{float:right;cursor:pointer;border:0;background:none;color:#7a1c12;font-size:16px}
 </style>
 </head>
 <body>
@@ -146,6 +148,7 @@ body.auth header,body.auth main{display:none}
   <input id="q" type="search" placeholder="Пребарај артикл по име или шифра…" autocomplete="off">
   <nav><a href="#pregled" id="n-pregled">Преглед</a><a href="#artikli" id="n-artikli">Артикли</a><a href="#vlezovi" id="n-vlezovi">Влезови</a><a href="#naracki" id="n-naracki">Нарачки</a><a href="#rokovi" id="n-rokovi">Рокови</a><a href="#brendovi" id="n-brendovi">Брендови</a><a href="#tagovi" id="n-tagovi">Тагови</a><a href="#rashod" id="n-rashod">Расход</a></nav><a class="hint" id="who" href="#najavi" style="margin-left:auto;text-decoration:none" title="Последни најави"></a><button class="btn sec" id="logout" style="padding:6px 10px">Одјава</button>
 </div></header>
+<div id="gaps" hidden></div>
 <div id="login" hidden><form id="lform" class="card"><h1>Merifarm Залиха</h1><p class="sub">Најави се за да продолжиш</p>
   <label class="hint">Е-пошта</label><input id="lemail" type="email" autocomplete="username" required style="width:100%;margin:4px 0 10px">
   <label class="hint">Лозинка</label><input id="lpass" type="password" autocomplete="current-password" required style="width:100%;margin:4px 0 14px">
@@ -1171,7 +1174,15 @@ const login=document.getElementById('login'), lmsg=document.getElementById('lmsg
 function showLogin(msg){ mcp=null; login.hidden=false; document.body.classList.add('auth'); main.innerHTML=''; if(msg) lmsg.innerHTML=`<span class="down">${esc(msg)}</span>`; }
 function showApp(user,fresh){ mcp=true; login.hidden=true; document.body.classList.remove('auth'); document.getElementById('who').textContent=user.email;
   if(fresh) sb.rpc('app_login_log',{p_ua:navigator.userAgent}).catch(()=>{});
-  route(); }
+  route(); checkGaps(); }
+const DMK=d=>{const [y,m,dd]=String(d).slice(0,10).split('-'); return `${dd}.${m}.${y}`;};
+async function checkGaps(){ const box=document.getElementById('gaps');
+  try{ const r=await sql('select datum, problem from data_gaps()');
+    if(!r.length){ box.hidden=true; box.innerHTML=''; return; }
+    box.innerHTML=`<button class="x" title="Скриј" onclick="this.parentNode.hidden=true">✕</button><b>⚠ Податоците не се целосни (${r.length} ${r.length===1?'ден':'дена'}):</b><ul>${r.map(x=>`<li><b>${DMK(x.datum)}</b> — ${esc(x.problem)}</li>`).join('')}</ul><span style="font-size:12px">Прати ми ги извештаите за овие денови.</span>`;
+    box.hidden=false;
+  }catch(e){ console.warn('gaps',e); } }
+setInterval(()=>{ if(mcp) checkGaps(); }, 30*60*1000);
 document.getElementById('lform').onsubmit=async e=>{ e.preventDefault(); const email=document.getElementById('lemail').value.trim(), pass=document.getElementById('lpass').value; lmsg.textContent='Се најавувам…';
   const {data,error}=await sb.auth.signInWithPassword({email,password:pass});
   if(error){ lmsg.innerHTML=`<span class="down">${esc(error.message==='Invalid login credentials'?'Погрешна е-пошта или лозинка':error.message)}</span>`; return; }
